@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   dayName, medianInterval, money, quantile, useSeen, useTween, useWidth, type Site, type Unit,
 } from '../data';
+import Market from './Market';
 
 type Filters = { beds: string[]; area: string[]; move: string[]; band: number[]; all: boolean };
 const NONE: Filters = { beds: [], area: [], move: [], band: [], all: false };
@@ -427,6 +428,10 @@ export default function Dashboard({ site }: { site: Site }) {
     return areaNames.map((a) => row(a, open.filter((u) => u.area === a))).filter((r) => r.homes);
   }, [units, filters]);
   const sum = useMemo(() => row('All selected', chosen), [chosen]);
+  const ranked = useMemo(() => [...chosen].sort((a, b) => a.rent - b.rent), [chosen]);
+  const cheapest = ranked.at(0);
+  const dearest = ranked.at(-1);
+  const describe = (u: Unit) => `${bedLabel(bedKey(u))} in ${u.area}`;
 
   const bins = view('band').map(binKey);
   const binBars = bins.length
@@ -476,6 +481,8 @@ export default function Dashboard({ site }: { site: Site }) {
         <Figure label="Total a year" value={sum.total * 12} format={money} note="if every home were let" />
         <Figure label="Median per sq ft" value={sum.foot} format={(n) => `$${n.toFixed(2)}`} note="monthly" />
         <Figure label="Income needed" value={sum.median * 40} format={money} note="a year, for the median at 30% of pay" />
+        <Figure label="Lowest rent" value={cheapest?.rent ?? 0} format={money} note={cheapest ? describe(cheapest) : 'no homes match'} />
+        <Figure label="Highest rent" value={dearest?.rent ?? 0} format={money} note={dearest ? describe(dearest) : 'no homes match'} />
       </dl>
 
       <BoxPlot selected={chosen.map((u) => u.rent)} all={units.filter((u) => filters.all || u.whole).map((u) => u.rent)} />
@@ -498,6 +505,7 @@ export default function Dashboard({ site }: { site: Site }) {
         One landlord, Madison Property Management. The intervals describe spread within this list, not error about the
         whole city.
       </p>
+      {site.floorplans && <Market market={site.floorplans} picked={filters.beds} />}
     </section>
   );
 }

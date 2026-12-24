@@ -68,16 +68,17 @@ function Method({ site }: { site: Site }) {
     ['Zillow Observed Rent Index', 'https://www.zillow.com/research/data/', 'Typical asking rent by market and ZIP code, monthly', status.zori],
     ['CPI rent of primary residence, BLS via FRED', 'https://fred.stlouisfed.org/series/CUUR0000SEHA', 'The official figure, monthly', status.cpi],
     ['Madison Property Management', 'https://www.madisonproperty.com/SearchResults', 'Every listed home with its asking rent, daily', status.listings],
+    ['Madison Campus and Downtown Apartments', 'https://www.madisoncampusanddowntownapartments.com/search.j', 'Floor plan asking rents near campus and downtown, daily', status.floorplans],
   ] as const;
   return (
     <section className="method" id="method" aria-labelledby="method-title">
       <h2 id="method-title">Collected every morning by GitHub Actions</h2>
       <p>
-        No server and no database. A scheduled job reads three public sources, saves what it finds in the repository,
+        No server and no database. A scheduled job reads four public sources, saves what it finds in the repository,
         and republishes this page. If a source stops answering, the last good copy stays up and is marked old.
       </p>
       <ul className="sources">
-        {sources.map(([name, url, what, state]) => (
+        {sources.map(([name, url, what, state]) => state && (
           <li key={name}>
             <a href={url} target="_blank" rel="noreferrer">{name}</a>
             <span>{what}</span>
@@ -204,12 +205,12 @@ export default function App() {
               good past test does not promise a good next one.
             </li>
             <li>
-              Rents shown are asking rents, not signed ones. The daily list is one landlord's and may be out of date.
+              Rents shown are asking rents, not signed ones. The daily listings can be incomplete or out of date.
               Check the original listing before relying on a price.
             </li>
             <li>
               Not affiliated with or endorsed by Zillow, the Bureau of Labor Statistics, the Census Bureau,
-              OpenStreetMap, Madison Property Management or the University of Wisconsin.
+              OpenStreetMap, Madison Property Management, Madison Campus and Downtown Apartments or the University of Wisconsin.
             </li>
             <li>This page sets no cookies and has no trackers. GitHub, which hosts it, keeps ordinary server logs.</li>
           </ul>

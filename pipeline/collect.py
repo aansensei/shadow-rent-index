@@ -23,12 +23,25 @@ from build import year_over_year
 from stats import forecast, record_forecasts
 
 DATA = Path(__file__).resolve().parent.parent / "data"
+GEO = DATA.parent / "web" / "public" / "data" / "geo.json"
 USER_AGENT = "shadow-rent-index/2.0 (+https://github.com/aansensei/shadow-rent-index)"
 
 MPM_ROOT = "https://www.madisonproperty.com"
 MPM_PAGE = MPM_ROOT + "/SearchResults"
 # below this the page layout has changed or the response is not the listing table
 MPM_MIN_UNITS = 50
+
+MCDA_ROOT = "https://www.madisoncampusanddowntownapartments.com"
+# the file the site's own search page loads: every building with its floor plans and asking rents
+MCDA_DATA = MCDA_ROOT + "/jtwdata.j?m=0"
+# downtown, the campus south side and University Heights
+MCDA_ZIPS = ["53703", "53715", "53726"]
+MCDA_MIN_PLANS = 300
+# some buildings quote a price per person on a whole apartment: two or more bedrooms starting under this much
+# for each, or a top price at least three times the bottom one
+MCDA_MIN_PER_BEDROOM = 400
+# prices and sizes only: no names, addresses or phone numbers are kept
+PLAN_FIELDS = ["building", "plan", "zip", "beds", "baths", "low", "high", "rented"]
 
 ZILLOW = "https://files.zillowstatic.com/research/public_csvs/zori/{}_zori_uc_sfrcondomfr_sm_month.csv"
 # seasonally adjusted metro series, for the three month rate
@@ -90,14 +103,14 @@ def parse_listings(page):
     return sorted(units.values(), key=lambda u: u["id"])
 
 
-def robots_allows(url):
+def robots_allows(root, url):
     robots = urllib.robotparser.RobotFileParser()
-    robots.parse(fetch(MPM_ROOT + "/robots.txt").splitlines())
+    robots.parse(fetch(root + "/robots.txt").splitlines())
     return robots.can_fetch(USER_AGENT, url)
 
 
 def collect_listings(today):
-    if not robots_allows(MPM_PAGE):
+    if not robots_allows(MPM_ROOT, MPM_PAGE):
         raise RuntimeError("robots.txt disallows the listing page")
     units = parse_listings(fetch(MPM_PAGE))
     if len(units) < MPM_MIN_UNITS:
@@ -108,6 +121,62 @@ def collect_listings(today):
         writer = csv.DictWriter(handle, LISTING_FIELDS, lineterminator="\n")
         writer.writeheader()
         writer.writerows(units)
+    return today
+
+
+def inside(x, y, ring):
+    """Ray casting: a point is inside when a ray to its right crosses the outline an odd number of times."""
+    hit = False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]):
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            hit = not hit
+    return hit
+
+
+def parse_plans(payload, outlines):
+    """One row per priced floor plan of a single size, for buildings inside the campus and downtown ZIP codes."""
+    rows = []
+    for building in json.loads(payload)["items"]:
+        code = next(
+            (z for z in MCDA_ZIPS if any(inside(building["lng"], building["lat"], r) for r in outlines.get(z, []))),
+            None,
+        )
+        if code is None:
+            continue
+        for plan in building["configs"]:
+            sizes = [n for n in range(6) if plan.get(f"b{n}")]
+            # single rooms are priced per person, and a plan covering two sizes has one range that cannot be split
+            if len(sizes) != 1 or plan.get("sr") or not plan.get("pn"):
+                continue
+            low = int(plan["pn"])
+            high = max(low, int(plan.get("px") or low))
+            if sizes[0] >= 2 and (low < MCDA_MIN_PER_BEDROOM * sizes[0] or high >= 3 * low):
+                continue
+            rows.append({
+                "building": building["i"],
+                "plan": plan["id"],
+                "zip": code,
+                "beds": sizes[0],
+                "baths": plan.get("bc") or "",
+                "low": low,
+                "high": high,
+                "rented": int(bool(plan.get("ir"))),
+            })
+    return sorted(rows, key=lambda r: (r["building"], r["plan"]))
+
+
+def collect_floorplans(today):
+    if not robots_allows(MCDA_ROOT, MCDA_DATA):
+        raise RuntimeError("robots.txt disallows the listing data")
+    rows = parse_plans(fetch(MCDA_DATA), json.loads(GEO.read_text(encoding="utf-8"))["zips"])
+    if len(rows) < MCDA_MIN_PLANS:
+        raise RuntimeError(f"only {len(rows)} floor plans parsed")
+    folder = DATA / "floorplans"
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / f"{today}.csv", "w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, PLAN_FIELDS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
     return today
 
 
@@ -166,6 +235,7 @@ def run():
     status = json.loads(status_path.read_text(encoding="utf-8")) if status_path.exists() else {}
     sources = {
         "listings": lambda: collect_listings(today),
+        "floorplans": lambda: collect_floorplans(today),
         "zori": collect_zori,
         "cpi": collect_cpi,
     }

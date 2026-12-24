@@ -74,6 +74,37 @@ def is_whole_home(unit):
     return unit["type"] != "Room" and unit["lease"] != "Sublet"
 
 
+def plan_stats(rows):
+    return {
+        "plans": len(rows),
+        "rented": sum(r["rented"] for r in rows),
+        "low": min(r["low"] for r in rows),
+        "median": round(statistics.median(r["low"] for r in rows)),
+        "high": max(r["high"] for r in rows),
+    }
+
+
+def floorplan_summary(folder):
+    """The newest floor plan snapshot by size, with the share marked rented on every collected day."""
+    days = []
+    for path in sorted(folder.glob("*.csv")):
+        with open(path, newline="", encoding="utf-8") as handle:
+            rows = [{k: int(r[k]) for k in ("building", "beds", "low", "high", "rented")} for r in csv.DictReader(handle)]
+        if rows:
+            days.append((path.stem, rows))
+    if not days:
+        return None
+    date, rows = days[-1]
+    sizes = sorted({r["beds"] for r in rows})
+    return {
+        "date": date,
+        "buildings": len({r["building"] for r in rows}),
+        "all": plan_stats(rows),
+        "beds": [{"beds": n, **plan_stats([r for r in rows if r["beds"] == n])} for n in sizes],
+        "history": [{"date": d, "plans": len(rs), "rented": sum(r["rented"] for r in rs)} for d, rs in days],
+    }
+
+
 def daily_summary(date, units):
     by_beds = {}
     for unit in units:
@@ -145,6 +176,7 @@ def build():
         "model": model,
         "listings": {"date": snapshots[-1].stem, "units": units},
         "history": history,
+        "floorplans": floorplan_summary(DATA / "floorplans"),
     }
 
 

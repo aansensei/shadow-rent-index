@@ -33,8 +33,19 @@ export type PriceModel = {
 
 export type Zip = { month: string; rent: number; change: number | null; history: [string, number][] };
 
+type PlanStats = { plans: number; rented: number; low: number; median: number; high: number };
+
 export type Site = {
-  status: Record<'listings' | 'zori' | 'cpi', { ok: boolean; checked: string; latest: string }>;
+  status: Record<'listings' | 'zori' | 'cpi', { ok: boolean; checked: string; latest: string }> & {
+    floorplans?: { ok: boolean; checked: string; latest: string };
+  };
+  floorplans: {
+    date: string;
+    buildings: number;
+    all: PlanStats;
+    beds: (PlanStats & { beds: number })[];
+    history: { date: string; plans: number; rented: number }[];
+  } | null;
   official: Months;
   lag: {
     market: Months;

@@ -173,10 +173,10 @@ nav a[aria-current] { color: var(--ink); border-color: var(--sun); }
 .check-box { display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 0.95rem; }
 .check-box input { width: 18px; height: 18px; accent-color: var(--shade); }
 
-.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border-radius: 22px; overflow: hidden; margin: 24px 0 0; border: 1px solid var(--line); }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border-radius: 22px; overflow: hidden; margin: 24px 0 0; border: 1px solid var(--line); }
 .kpi { background: var(--card); padding: 18px 22px; }
 .kpi dt { font-size: 0.85rem; color: var(--soft); }
-.kpi dd { margin: 0; font: 700 clamp(1.6rem, 3.2vw, 2.6rem)/1.15 var(--display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kpi dd { margin: 0; font: 700 clamp(1.5rem, 2.8vw, 2.3rem)/1.15 var(--display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .kpi .note { font: 400 0.82rem/1.4 'Instrument Sans Variable', sans-serif; letter-spacing: 0; color: var(--soft); margin-top: 4px; }
 .changes { font-size: 0.95rem; color: var(--soft); }
 
@@ -389,3 +389,12 @@ footer { padding-bottom: 96px; }
 .five dt { font-size: 0.8rem; color: var(--soft); }
 .five dd { margin: 0; font: 700 1.35rem var(--display); font-variant-numeric: tabular-nums; }
 .relief span.relief-tag, .relief span.relief-campus { pointer-events: auto; cursor: pointer; }
+.market .span { width: 34%; min-width: 160px; }
+.market tr.aside { opacity: 0.35; }
+.market tr { transition: opacity 0.3s; }
+.reach { display: block; position: relative; height: 14px; }
+.reach::before { content: ''; position: absolute; inset: 6px 0; background: var(--line); border-radius: 2px; }
+.reach i { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; background: var(--shade); transform: scaleX(0); transform-origin: left; transition: transform 0.8s; }
+.reach.in i { transform: scaleX(1); }
+.reach b { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--sun); }
+@media (max-width: 700px) { .market .span, .market tr > :nth-child(2) { display: none; } .market :is(th, td) { padding: 8px 5px; font-size: 0.82rem; white-space: normal; } }

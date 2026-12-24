@@ -1,7 +1,8 @@
+import json
 import unittest
 
-from build import daily_summary, month_add, shift_fit, year_over_year, zip_summary
-from collect import parse_cpi, parse_listings, parse_zori
+from build import daily_summary, plan_stats, month_add, shift_fit, year_over_year, zip_summary
+from collect import parse_cpi, parse_listings, parse_plans, parse_zori
 from stats import backtest, changes, least_squares, quantile, record_forecasts
 
 
@@ -34,6 +35,21 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(zori, {"53703": {"2024-01": 1500.13}})
         cpi = parse_cpi("observation_date,X\n2025-09-01,100.0\n2025-10-01,\n")
         self.assertEqual(cpi, {"2025-09": 100.0})
+
+
+    def test_floor_plans_keep_single_sizes_inside_the_outline(self):
+        outlines = {"53703": [[[0, 0], [2, 0], [2, 2], [0, 2]]]}
+        plan = {"id": 1, "b1": 1, "bc": 1, "pn": 900, "px": 1100, "ir": 1, "sr": 0}
+        both = plan | {"id": 2, "b2": 1}
+        room = plan | {"id": 3, "sr": 1}
+        per_person = plan | {"id": 4, "b1": 0, "b4": 1, "pn": 625, "px": 6320}
+        payload = json.dumps({"items": [
+            {"i": 7, "lng": 1, "lat": 1, "configs": [plan, both, room, per_person]},
+            {"i": 8, "lng": 5, "lat": 5, "configs": [plan]},
+        ]})
+        rows = parse_plans(payload, outlines)
+        self.assertEqual(rows, [{"building": 7, "plan": 1, "zip": "53703", "beds": 1, "baths": 1, "low": 900, "high": 1100, "rented": 1}])
+        self.assertEqual(plan_stats(rows), {"plans": 1, "rented": 1, "low": 900, "median": 900, "high": 1100})
 
 
 class BuildTests(unittest.TestCase):
