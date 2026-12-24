@@ -1,0 +1,66 @@
+name: Daily collect and publish
+
+# Reads the public sources, commits what changed under data/, and publishes the site on GitHub Pages.
+on:
+  schedule:
+    # 13:17 UTC, early morning in Madison. Off the hour to avoid the busiest scheduling slot.
+    - cron: "17 13 * * *"
+  push:
+    branches: [main]
+    paths-ignore: ["README.md", "docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Test the pipeline
+        run: python -m unittest discover -s pipeline
+      - name: Collect today's data
+        if: github.event_name != 'push'
+        run: |
+          python pipeline/collect.py
+          git add data
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "data: collect $(date -u +%F)"
+            git pull --rebase
+            git push
+          fi
+      - name: Build the data file
+        run: python pipeline/build.py
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the site
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/dist
+      - id: deploy
+        uses: actions/deploy-pages@v5
+      # runs after publishing so a broken source turns the run red without taking the site down
+      - name: Report sources that could not be read
+        run: python pipeline/collect.py --check
