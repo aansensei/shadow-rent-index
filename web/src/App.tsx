@@ -1,38 +1,38 @@
+import { useEffect, useState } from 'react';
 import { bedName, dayName, money, monthName, percent, useJson, type Geo, type Site } from './data';
+import Dashboard from './sections/Dashboard';
+import Estimator from './sections/Estimator';
+import Forecast from './sections/Forecast';
+import Now from './sections/Now';
 import LagChart from './sections/LagChart';
 import MadisonMap from './sections/MadisonMap';
 import RentCheck from './sections/RentCheck';
 
 const REPO = 'https://github.com/aansensei/shadow-rent-index';
 
-function Now({ site }: { site: Site }) {
-  const { market, now } = site.lag;
-  const peak = Object.keys(market).reduce((a, b) => (market[b] > market[a] ? b : a));
-  const apart = Math.abs(now.market.value - now.official.value);
-  return (
-    <section className="now" aria-labelledby="now-title">
-      <h2 id="now-title">
-        {apart < 0.5 ? 'Today the two nearly agree. They did not in ' : 'The gap today is small next to '}
-        {peak.slice(0, 4)}.
-      </h2>
-      <div className="pair">
-        <div>
-          <p className="when">{monthName(peak)}</p>
-          <p className="big sun-text">{percent(market[peak])}</p>
-          <p>Yearly rise in asking rent. The official CPI rent figure that month said {percent(site.official[peak])}.</p>
-        </div>
-        <div>
-          <p className="when">{monthName(now.market.month)}</p>
-          <p className="big sun-text">{percent(now.market.value)}</p>
-          <p>Yearly rise in asking rent. The official CPI rent figure says {percent(now.official.value)}.</p>
-        </div>
-      </div>
-      <p className="why">
-        The lag matters when the market turns. A central bank reading only the official figure can stay too loose while
-        new leases are already jumping, or stay too tight after they have cooled.
-      </p>
-    </section>
-  );
+const NAV = [
+  ['forecast', 'Forecast'],
+  ['dashboard', 'Dashboard'],
+  ['madison', 'Map'],
+  ['check', 'Your rent'],
+  ['estimate', 'Fair price'],
+  ['method', 'Method'],
+] as const;
+
+/** The id of the section under the upper part of the screen. */
+function useActiveSection(ready: boolean) {
+  const [active, setActive] = useState('');
+  useEffect(() => {
+    if (!ready) return;
+    const update = () => {
+      const passed = NAV.filter(([id]) => document.getElementById(id)!.getBoundingClientRect().top < innerHeight * 0.4);
+      setActive(passed.at(-1)?.[0] ?? '');
+    };
+    addEventListener('scroll', update, { passive: true });
+    update();
+    return () => removeEventListener('scroll', update);
+  }, [ready]);
+  return active;
 }
 
 function Method({ site }: { site: Site }) {
@@ -104,20 +104,23 @@ export default function App() {
   const site = useJson<Site>('./data/site.json');
   const geo = useJson<Geo>('./data/geo.json');
   const data = site.data;
+  const active = useActiveSection(Boolean(data));
   return (
     <>
+      <div className="site-bar">
       <header>
         <a className="brand" href="./">
           <img src="./favicon.svg" alt="" width="28" height="28" />
           Shadow Rent
         </a>
         <nav>
-          <a href="#madison">Madison</a>
-          <a href="#check">Check a rent</a>
-          <a href="#method">Method</a>
+          {NAV.map(([id, label]) => (
+            <a key={id} href={`#${id}`} aria-current={active === id ? 'true' : undefined}>{label}</a>
+          ))}
           <a href={REPO}>GitHub</a>
         </nav>
       </header>
+      </div>
       <main>
         {site.failed && <p className="notice" role="alert">The data file did not load. Reload the page to try again.</p>}
         {!data && !site.failed && <p className="notice" role="status">Loading the data.</p>}
@@ -132,6 +135,8 @@ export default function App() {
               <LagChart site={data} />
             </section>
             <Now site={data} />
+            <Forecast site={data} />
+            <Dashboard site={data} />
             <section id="madison" aria-labelledby="madison-title">
               <h2 id="madison-title">Madison, post by post</h2>
               <p className="lead">
@@ -146,6 +151,7 @@ export default function App() {
                 <RentCheck site={data} />
               </div>
             </section>
+            <Estimator site={data} />
             <Method site={data} />
           </>
         )}

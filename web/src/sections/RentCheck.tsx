@@ -18,7 +18,7 @@ export default function RentCheck({ site }: { site: Site }) {
   const [ref, width] = useWidth<HTMLDivElement>(900);
 
   const units = site.listings.units
-    .filter((u) => Math.min(u.beds, 4) === beds && AREAS[area](u))
+    .filter((u) => u.whole && Math.min(u.beds, 4) === beds && AREAS[area](u))
     .sort((a, b) => a.rent - b.rent);
   const rents = units.map((u) => u.rent);
   const mine = Number(typed);

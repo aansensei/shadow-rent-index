@@ -103,11 +103,35 @@ def zip_summary(series):
     }
 
 
+def first_seen(snapshots):
+    seen = {}
+    for path in snapshots:
+        for unit in read_snapshot(path):
+            seen.setdefault(unit["id"], path.stem)
+    return seen
+
+
 def build():
+    # imported here because stats builds on the month arithmetic above
+    from stats import annualized_three_months, changes, forecast, predicted_rent, price_model
+
     zori = json.loads((DATA / "zori.json").read_text(encoding="utf-8"))
     official = year_over_year(json.loads((DATA / "cpi.json").read_text(encoding="utf-8")))
     snapshots = sorted((DATA / "snapshots").glob("*.csv"))
     units = read_snapshot(snapshots[-1])
+    model = price_model([u for u in units if is_whole_home(u)])
+    seen = first_seen(snapshots)
+    for unit in units:
+        unit["whole"] = is_whole_home(unit)
+        unit["since"] = seen[unit["id"]]
+        unit["expected"] = predicted_rent(model, unit) if unit["whole"] and unit["sqft"] else None
+    history = []
+    previous = None
+    for path in snapshots:
+        day = read_snapshot(path)
+        history.append(daily_summary(path.stem, day) | {"changes": changes(previous, day) if previous else None})
+        previous = day
+    record = DATA / "forecast_record.json"
     return {
         "status": json.loads((DATA / "status.json").read_text(encoding="utf-8")),
         "official": official,
@@ -115,12 +139,12 @@ def build():
         "lag": lag_summary(zori["markets"]["us"], official),
         "madison": latest_change(zori["markets"]["madison"]),
         "zips": {code: zip_summary(series) for code, series in zori["zips"].items()},
-        "listings": {
-            "date": snapshots[-1].stem,
-            "units": [u for u in units if is_whole_home(u)],
-            "excluded": sum(not is_whole_home(u) for u in units),
-        },
-        "history": [daily_summary(p.stem, read_snapshot(p)) for p in snapshots],
+        "forecast": forecast(year_over_year(zori["markets"]["us"]), official),
+        "record": json.loads(record.read_text(encoding="utf-8")) if record.exists() else {},
+        "momentum": {key: annualized_three_months(series) for key, series in zori["adjusted"].items()},
+        "model": model,
+        "listings": {"date": snapshots[-1].stem, "units": units},
+        "history": history,
     }
 
 
@@ -131,3 +155,9 @@ if __name__ == "__main__":
     lag = payload["lag"]
     print(f"best shift {lag['best']} months, r={lag['fits'][lag['best']]['r']}, now {lag['now']}")
     print(f"{len(payload['listings']['units'])} units, {len(payload['zips'])} ZIP codes -> {OUTPUT}")
+    print("forecast delay", payload["forecast"]["delay"], payload["forecast"]["path"][-1], payload["momentum"])
+    for row in payload["forecast"]["backtest"]:
+        print(row)
+    print({k: v for k, v in payload["model"].items() if k not in ("beta", "effects")})
+    for row in payload["model"]["effects"]:
+        print(row)

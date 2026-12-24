@@ -19,6 +19,9 @@ import urllib.robotparser
 from html import unescape
 from pathlib import Path
 
+from build import year_over_year
+from stats import forecast, record_forecasts
+
 DATA = Path(__file__).resolve().parent.parent / "data"
 USER_AGENT = "shadow-rent-index/2.0 (+https://github.com/aansensei/shadow-rent-index)"
 
@@ -28,6 +31,8 @@ MPM_PAGE = MPM_ROOT + "/SearchResults"
 MPM_MIN_UNITS = 50
 
 ZILLOW = "https://files.zillowstatic.com/research/public_csvs/zori/{}_zori_uc_sfrcondomfr_sm_month.csv"
+# seasonally adjusted metro series, for the three month rate
+ZILLOW_SA = "https://files.zillowstatic.com/research/public_csvs/zori/Metro_zori_uc_sfrcondomfr_sm_sa_month.csv"
 ZORI_REGIONS = {"us": "United States", "madison": "Madison, WI"}
 ZIPS = [
     "53527", "53532", "53562", "53590", "53593", "53597", "53703", "53704", "53705",
@@ -125,8 +130,10 @@ def collect_zori():
     missing = [name for name in ZORI_REGIONS.values() if name not in metros]
     if missing or not zips:
         raise RuntimeError(f"Zillow rows missing: {missing or 'all ZIP codes'}")
+    adjusted = parse_zori(fetch(ZILLOW_SA), set(ZORI_REGIONS.values()))
     payload = {
         "markets": {key: metros[name] for key, name in ZORI_REGIONS.items()},
+        "adjusted": {key: adjusted[name] for key, name in ZORI_REGIONS.items()},
         "zips": dict(sorted(zips.items())),
     }
     write_json(DATA / "zori.json", payload)
@@ -171,6 +178,17 @@ def run():
             status[name] = {"ok": False, "checked": today, "latest": previous.get("latest")}
             print(f"{name}: FAILED, {type(error).__name__}: {error}", file=sys.stderr)
     write_json(status_path, status)
+    record(today)
+
+
+def record(today):
+    """Append forecasts for months that have none yet, so they can be scored later."""
+    zori = json.loads((DATA / "zori.json").read_text(encoding="utf-8"))
+    official = year_over_year(json.loads((DATA / "cpi.json").read_text(encoding="utf-8")))
+    result = forecast(year_over_year(zori["markets"]["us"]), official)
+    path = DATA / "forecast_record.json"
+    previous = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    write_json(path, record_forecasts(previous, result, today))
 
 
 def check():

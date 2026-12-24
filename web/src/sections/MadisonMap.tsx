@@ -1,5 +1,8 @@
-import { useMemo, useState } from 'react';
-import { monthName, money, signed, useWidth, type Geo, type Site, type Zip } from '../data';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { monthAdd, monthName, money, signed, type Geo, type Site, type Zip } from '../data';
+
+// three.js is only fetched when the map section renders
+const Relief = lazy(() => import('./Relief'));
 
 const NAMES: Record<string, string> = {
   '53527': 'Cottage Grove',
@@ -22,16 +25,6 @@ const NAMES: Record<string, string> = {
   '53726': 'University Heights',
 };
 
-// vertical squash that tips the ground away from the viewer
-const TILT = 0.78;
-const POST = 130;
-
-function shadeFor(change: number | null | undefined) {
-  if (change === null || change === undefined) return 'var(--ground)';
-  const strength = Math.round(Math.max(0, Math.min(1, change / 5)) * 62) + 6;
-  return `color-mix(in oklab, var(--shade) ${strength}%, var(--card))`;
-}
-
 function Spark({ history }: { history: Zip['history'] }) {
   const values = history.map(([, value]) => value);
   const low = Math.min(...values);
@@ -51,112 +44,90 @@ function Spark({ history }: { history: Zip['history'] }) {
 }
 
 export default function MadisonMap({ site, geo }: { site: Site; geo: Geo }) {
-  const [ref, width] = useWidth<HTMLDivElement>(640);
   const [picked, setPicked] = useState('53703');
+  const [back, setBack] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  // months available for time travel: each needs the month a year before it for its change
+  const span = Math.max(...Object.values(site.zips).map((z) => z.history.length)) - 13;
+  useEffect(() => {
+    if (!playing) return;
+    if (back === 0) return setPlaying(false);
+    const timer = setTimeout(() => setBack(back - 1), 170);
+    return () => clearTimeout(timer);
+  }, [playing, back]);
 
-  const shape = useMemo(() => {
-    const all = Object.values(geo.zips).flat(2);
-    const lons = all.map((p) => p[0]);
-    const lats = all.map((p) => p[1]);
-    const [west, east, south, north] = [Math.min(...lons), Math.max(...lons), Math.min(...lats), Math.max(...lats)];
-    const squeeze = Math.cos((((south + north) / 2) * Math.PI) / 180);
-    const scale = (width - 24) / ((east - west) * squeeze);
-    // room above the northernmost ground for the posts that stand on it
-    const headroom = POST * 0.55 * Math.min(1, width / 640);
-    const project = ([lon, lat]: number[]) => [
-      12 + (lon - west) * squeeze * scale,
-      headroom + (north - lat) * scale * TILT,
-    ];
-    const path = (rings: number[][][]) =>
-      rings.map((ring) => `M${ring.map((p) => project(p).map((n) => n.toFixed(1)).join(',')).join('L')}Z`).join('');
-    const centre = (rings: number[][][]) => {
-      const ring = rings.reduce((a, b) => (b.length > a.length ? b : a));
-      let area = 0;
-      let cx = 0;
-      let cy = 0;
-      for (let i = 0; i < ring.length - 1; i++) {
-        const [x1, y1] = project(ring[i]);
-        const [x2, y2] = project(ring[i + 1]);
-        const cross = x1 * y2 - x2 * y1;
-        area += cross;
-        cx += (x1 + x2) * cross;
-        cy += (y1 + y2) * cross;
-      }
-      return [cx / (3 * area), cy / (3 * area)];
-    };
-    return {
-      height: (north - south) * scale * TILT + headroom + 16,
-      zips: Object.entries(geo.zips).map(([code, rings]) => ({ code, d: path(rings), at: centre(rings) })),
-      lakes: Object.entries(geo.lakes).map(([name, rings]) => ({ name, d: path(rings), at: centre(rings) })),
-    };
-  }, [geo, width]);
-
-  const rents = Object.values(site.zips).map((z) => z.rent);
-  const [low, high] = [Math.min(...rents), Math.max(...rents)];
-  const size = Math.min(1, width / 640);
-  const rise = (rent: number) => (28 + ((rent - low) / (high - low)) * (POST - 50)) * size;
+  const at = (z: Zip) => {
+    const i = z.history.length - 1 - back;
+    if (i < 0) return null;
+    const [month, rent] = z.history[i];
+    const before = z.history[i - 12]?.[1];
+    return { month, rent, change: before ? (rent / before - 1) * 100 : null };
+  };
+  // one height scale for every month, so blocks visibly grow as time moves forward
+  const ceiling = Math.max(...Object.values(site.zips).flatMap((z) => z.history.slice(-span - 1).map(([, rent]) => rent)));
+  const values = Object.fromEntries(Object.entries(site.zips).map(([code, z]) => [code, at(z)]));
+  // counted from the newest month, because the picked ZIP may not reach back that far
+  const month = monthName(monthAdd(site.madison.month, -back));
   const zip = site.zips[picked];
-  const ranked = Object.entries(site.zips).sort((a, b) => b[1].rent - a[1].rent);
-  const posts = shape.zips.filter((z) => site.zips[z.code]).sort((a, b) => a.at[1] - b.at[1]);
+  const now = at(zip);
+  const ranked = Object.entries(site.zips)
+    .flatMap(([code, z]) => (at(z) ? [{ code, ...at(z)! }] : []))
+    .sort((a, b) => b.rent - a.rent);
 
   return (
     <div className="map">
-      <div ref={ref} className="map-canvas">
-        <svg width={width} height={shape.height} role="img" aria-label="Madison ZIP codes with a post for typical rent">
-          {shape.zips.map(({ code, d }) => (
-            <path
-              key={code}
-              d={d}
-              className={code === picked ? 'area picked' : 'area'}
-              style={{ fill: shadeFor(site.zips[code]?.change) }}
-              onClick={() => site.zips[code] && setPicked(code)}
-            />
-          ))}
-          {shape.lakes.map(({ name, d }) => <path key={name} d={d} className="lake" />)}
-          {posts.map(({ code, at: [px, py] }) => {
-            const tall = rise(site.zips[code].rent);
-            const wide = 11 * size;
-            return (
-              <g key={code} className={code === picked ? 'post picked' : 'post'} onClick={() => setPicked(code)}>
-                <path className="post-shadow" d={`M${px - wide / 2},${py}l${tall * 0.62},${-tall * 0.2}h${wide}L${px + wide / 2},${py}z`} />
-                <rect x={px - wide / 2} y={py - tall} width={wide} height={tall} rx={wide / 2} />
-              </g>
-            );
-          })}
-          {shape.lakes
-            .filter(({ name }) => name === 'Mendota Lk' || name === 'Monona Lk')
-            .map(({ name, at }) => (
-              <text key={name} className="lake-name" x={at[0] - 34 * size} y={at[1] - 8}>{name.replace(' Lk', '')}</text>
-            ))}
-          {zip && posts.filter((p) => p.code === picked).map(({ code, at: [px, py] }) => (
-            <g key={code} className="flag" transform={`translate(${px} ${py - rise(zip.rent) - 14})`}>
-              <rect x="-38" y="-20" width="76" height="26" rx="13" />
-              <text y="-2">{money(zip.rent)}</text>
-            </g>
-          ))}
-        </svg>
+      <div className="map-canvas">
+        <div className="time">
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              if (!playing && back === 0) setBack(span);
+              setPlaying(!playing);
+            }}
+          >
+            {playing ? 'Pause' : 'Play the years'}
+          </button>
+          <input
+            type="range"
+            aria-label="Month shown on the map"
+            aria-valuetext={month}
+            min="0"
+            max={span}
+            value={span - back}
+            onChange={(e) => {
+              setPlaying(false);
+              setBack(span - Number(e.target.value));
+            }}
+          />
+          <b>{month}</b>
+        </div>
+        <Suspense fallback={<div className="relief">Building the map…</div>}>
+          <Relief geo={geo} values={values} names={NAMES} ceiling={ceiling} picked={picked} onPick={setPicked} />
+        </Suspense>
         <ul className="map-key">
-          <li><i className="key sun" />Post height: typical asking rent</li>
-          <li><i className="ramp" />Ground: change in a year, 0% to 5% or more</li>
+          <li><i className="key sun" />Pillar height: typical asking rent</li>
+          <li><i className="ramp" />Ground: change in a year, falling, flat, up 5% or more</li>
           <li><i className="blank" />Not enough data</li>
+          <li>Drag to turn, click a place, double click to reset</li>
         </ul>
       </div>
       <aside>
         {zip && (
           <div className="zip-card">
             <h3>{NAMES[picked]}</h3>
-            <p className="muted">ZIP {picked}, {monthName(zip.month)}</p>
-            <p className="big">{money(zip.rent)}<small> a month</small></p>
-            <p>{zip.change === null ? 'Not enough history for a yearly change.' : `${signed(zip.change)} from a year earlier.`}</p>
+            <p className="muted">ZIP {picked}, {month}</p>
+            <p className="big">{now ? money(now.rent) : 'no data'}<small>{now ? ' a month' : ''}</small></p>
+            <p>{!now || now.change === null ? 'Not enough history for a yearly change.' : `${signed(now.change)} from a year earlier.`}</p>
             <Spark history={zip.history} />
           </div>
         )}
         <ul className="zip-list">
-          {ranked.map(([code, z]) => (
+          {ranked.map(({ code, rent }) => (
             <li key={code}>
               <button type="button" aria-pressed={code === picked} onClick={() => setPicked(code)}>
                 <span>{NAMES[code]}</span>
-                <b>{money(z.rent)}</b>
+                <b>{money(rent)}</b>
               </button>
             </li>
           ))}

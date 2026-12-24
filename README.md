@@ -24,9 +24,37 @@ With data through November 2026 (the site recomputes these every day):
 
 That asking rents lead CPI rent is well documented. This project makes it visible and keeps it updated. It does not claim a new finding.
 
+### Forecast, with its own scorecard
+
+The delay implies what CPI rent will do next. Before it is shown, the model is replayed on the past using only the months known at each date, and compared with "no change".
+
+| Months ahead | Market model miss | "No change" miss |
+| --- | --- | --- |
+| 3 | 1.63 | **0.74** |
+| 6 | 2.25 | **1.45** |
+| 12 | **1.15** | 2.74 |
+
+Root mean square error in percentage points, test months from January 2021. The model is only worth using about a year out, and the site says so. Each forecast at that distance is recorded once in `data/forecast_record.json` and never rewritten, so it can be scored when BLS publishes.
+
+![Forecast of CPI rent and the backtest against no change](docs/images/forecast.png)
+
+### A dashboard that filters itself
+
+Filter by bedrooms, area, price band or move in month and every number and chart follows: median with a bootstrap 95% interval, total asking rent (rent roll), rent per square foot, income needed at 30% of pay, and a sortable listing table with CSV download. Day to day changes (new, gone, raised, cut) appear from the second collection.
+
+![Filters, headline figures and four charts](docs/images/dashboard.png)
+
+![Totals and intervals by area](docs/images/areas.png)
+
+### A fair price for a home
+
+A hedonic model (ordinary least squares on log rent) refitted on every build. With the listings of 24 December 2026 it explains 86% of the differences in rent, with a typical leave one out miss of 11.8%. It is shown next to comparable listings and says when the two disagree.
+
+![Price estimator and the effect of each factor with its interval](docs/images/estimate.png)
+
 ### Madison
 
-A post for typical asking rent in each ZIP code, on ground shaded by the change over a year.
+A model of the metro you can turn: a pillar for typical asking rent in each ZIP code, casting a real shadow, on ground colored by the change over a year. Play the years to watch the pillars grow. Drawn with three.js, which is only downloaded with this section.
 
 ![Map of Madison ZIP codes with a rent post on each](docs/images/madison.png)
 
@@ -41,8 +69,8 @@ Every home listed today by one local landlord, one dot each.
 ```
 GitHub Actions, every day at 13:17 UTC
   pipeline/collect.py   read three public sources, save them under data/
-  pipeline/build.py     compute yearly changes and the best delay, write site.json
-  web/                  React and TypeScript, hand drawn SVG, published on GitHub Pages
+  pipeline/build.py     compute the delay, forecast, backtest and price model, write site.json
+  web/                  React and TypeScript, hand drawn SVG charts, three.js map, published on GitHub Pages
 ```
 
 No server, no database, no secrets, and nothing runs on a personal computer.
@@ -55,6 +83,8 @@ No server, no database, no secrets, and nothing runs on a personal computer.
 | [Census TIGERweb](https://tigerweb.geo.census.gov/) | ZIP and lake outlines | fetched once |
 
 The listing collector sends one page request a day under its own name and stops if `robots.txt` disallows that page. If a source fails, the last good copy stays on the site, it is marked old, and the run turns red.
+
+**Price model:** log rent on log floor area, bedroom count, bathrooms, area, building type and whether the home is open now.
 
 **Delay:** for each shift from 0 to 24 months, the correlation between the yearly change in asking rent at month *t* and in CPI rent at month *t + shift*. The shift with the highest correlation wins.
 
@@ -89,7 +119,12 @@ The first version scraped apartments.com from a laptop into PostgreSQL and showe
 
 Chi phí nhà ở chiếm khoảng một phần ba CPI của Mỹ. CPI tiền thuê đo số tiền mọi người thuê đang trả, gồm cả hợp đồng ký từ lâu, nên nó chậm hơn giá của một hợp đồng mới. Trang web cho bạn kéo đường CPI lùi về quá khứ đến khi nó khớp với đường thị trường: khớp nhất ở 13 tháng (tương quan 0,90, so với 0,14 khi không lùi).
 
-Trang còn có bản đồ giá thuê theo ZIP ở Madison, và công cụ cho bạn biết giá thuê của mình đứng ở đâu so với các căn đang rao hôm nay.
+Trang còn có:
+
+* Dự báo CPI tiền thuê, kèm kiểm tra lùi: ở mốc 12 tháng sai số 1,15 điểm so với 2,74 của cách đoán "không đổi". Ở 3 và 6 tháng thì thua, và trang nói rõ.
+* Dashboard lọc theo phòng ngủ, khu vực, mức giá, tháng dọn vào: giá giữa kèm khoảng tin cậy 95%, tổng tiền thuê theo khu, giá mỗi sq ft, thu nhập cần có, tải CSV.
+* Mô hình ước giá hợp lý cho một căn, đặt cạnh các căn tương tự đang rao.
+* Bản đồ giá thuê theo ZIP chạy theo thời gian, và công cụ xem giá thuê của bạn đứng ở đâu.
 
 **Cách chạy:** GitHub Actions thu thập dữ liệu mỗi ngày, lưu vào thư mục `data/` và đăng lại trang trên GitHub Pages. Không cần server, database hay máy cá nhân.
 

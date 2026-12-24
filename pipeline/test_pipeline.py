@@ -2,6 +2,7 @@ import unittest
 
 from build import daily_summary, month_add, shift_fit, year_over_year, zip_summary
 from collect import parse_cpi, parse_listings, parse_zori
+from stats import backtest, changes, least_squares, quantile, record_forecasts
 
 
 def row(unit, rent, beds, kind="Apartment"):
@@ -63,6 +64,39 @@ class BuildTests(unittest.TestCase):
     def test_zip_summary_change(self):
         summary = zip_summary({"2023-01": 1000.0, "2024-01": 1100.0})
         self.assertEqual((summary["rent"], summary["change"]), (1100.0, 10.0))
+
+
+class StatsTests(unittest.TestCase):
+    def test_quantile_interpolates(self):
+        self.assertEqual(quantile([4, 1, 2, 3], 0.5), 2.5)
+
+    def test_least_squares_recovers_a_line(self):
+        rows = [[1.0, x] for x in range(8)]
+        targets = [3 + 2 * x + (0.1 if x % 2 else -0.1) for x in range(8)]
+        fit = least_squares(rows, targets)
+        self.assertAlmostEqual(fit["beta"][1], 2, delta=0.05)
+        self.assertGreater(fit["r2"], 0.99)
+        self.assertEqual(len(fit["left_out"]), 8)
+
+    def test_backtest_beats_no_change_when_the_market_really_leads(self):
+        market = {month_add("2016-01", i): (i * 7) % 11 + (i * 3) % 5 for i in range(96)}
+        official = {month_add(m, 13): 1 + 0.5 * v for m, v in market.items()}
+        row = backtest(market, official, horizons=(12,))[0]
+        self.assertEqual(row["model"], 0)
+        self.assertGreater(row["naive"], 1)
+
+    def test_recorded_forecasts_are_never_rewritten(self):
+        result = {"path": [{"month": month_add("2026-02", i), "value": 3.0} for i in range(12)],
+                  "backtest": [{"horizon": 12, "low": -1, "high": 1}]}
+        first = record_forecasts({}, result, "2026-01-01")
+        self.assertEqual(list(first), ["2027-01"])
+        result["path"][-1]["value"] = 9.0
+        self.assertEqual(record_forecasts(first, result, "2026-02-01")["2027-01"]["value"], 3.0)
+
+    def test_changes_match_units_by_id(self):
+        before = [{"id": "a", "rent": 900}, {"id": "b", "rent": 1000}]
+        after = [{"id": "b", "rent": 950}, {"id": "c", "rent": 800}]
+        self.assertEqual(changes(before, after), {"added": 1, "removed": 1, "raised": 0, "cut": 1})
 
 
 if __name__ == "__main__":
