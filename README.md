@@ -44,6 +44,8 @@ Filter by bedrooms, area, price band or move in month and every number and chart
 
 ![Filters, headline figures and four charts](docs/images/dashboard.png)
 
+![Rents by size across campus and downtown buildings from the second source](docs/images/market.png)
+
 ![Totals and intervals by area](docs/images/areas.png)
 
 ### A fair price for a home
