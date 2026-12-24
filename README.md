@@ -106,7 +106,7 @@ npm run dev
 
 - Asking rents are not signed rents, and they are not what sitting tenants pay.
 - CPI is not published for Madison, so the delay is measured nationally.
-- One large swing, 2021 to 2023, drives most of the fit. It is not a forecast.
+- One large swing, 2021 to 2023, drives most of the fit. The forecast rests on that fit, so read it with its backtest: at 3 and 6 months it did worse than assuming no change.
 - The daily listings come from one landlord, mostly near campus and downtown. Single rooms and sublets are left out.
 - The daily local record starts on 24 December 2026.
 
