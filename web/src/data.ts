@@ -57,7 +57,8 @@ export type Site = {
   }[];
 };
 
-export type Geo = { zips: Record<string, number[][][]>; lakes: Record<string, number[][][]> };
+export type Geo = {
+  campus: number[][][]; zips: Record<string, number[][][]>; lakes: Record<string, number[][][]> };
 
 export function useJson<T>(path: string) {
   const [data, setData] = useState<T>();

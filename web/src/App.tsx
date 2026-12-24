@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { bedName, dayName, money, monthName, percent, useJson, type Geo, type Site } from './data';
+import { bedName, dayName, money, monthName, percent, reducedMotion, useJson, type Geo, type Site } from './data';
+import Author from './sections/Author';
 import Dashboard from './sections/Dashboard';
 import Estimator from './sections/Estimator';
 import Forecast from './sections/Forecast';
@@ -8,8 +9,6 @@ import LagChart from './sections/LagChart';
 import MadisonMap from './sections/MadisonMap';
 import RentCheck from './sections/RentCheck';
 
-const REPO = 'https://github.com/aansensei/shadow-rent-index';
-
 const NAV = [
   ['forecast', 'Forecast'],
   ['dashboard', 'Dashboard'],
@@ -17,6 +16,7 @@ const NAV = [
   ['check', 'Your rent'],
   ['estimate', 'Fair price'],
   ['method', 'Method'],
+  ['author', 'Author'],
 ] as const;
 
 /** The id of the section under the upper part of the screen. */
@@ -33,6 +33,32 @@ function useActiveSection(ready: boolean) {
     return () => removeEventListener('scroll', update);
   }, [ready]);
   return active;
+}
+
+/** Appears after the first screen, with a ring showing how far down the page you are. */
+function ToTop() {
+  const [done, setDone] = useState(0);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const update = () => {
+      setShown(scrollY > innerHeight);
+      setDone(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight));
+    };
+    addEventListener('scroll', update, { passive: true });
+    update();
+    return () => removeEventListener('scroll', update);
+  }, []);
+  return (
+    <button
+      type="button"
+      className={shown ? 'to-top shown' : 'to-top'}
+      aria-label="Return to top"
+      style={{ '--done': `${Math.round(done * 360)}deg` } as React.CSSProperties}
+      onClick={() => scrollTo({ top: 0, behavior: reducedMotion() ? 'instant' : 'smooth' })}
+    >
+      <span aria-hidden="true">↑</span>
+    </button>
+  );
 }
 
 function Method({ site }: { site: Site }) {
@@ -113,11 +139,16 @@ export default function App() {
           <img src="./favicon.svg" alt="" width="28" height="28" />
           Shadow Rent
         </a>
-        <nav>
+        {/* on narrow screens the links fill the screen as a popover, which closes on Escape */}
+        <button type="button" className="menu-button" popoverTarget="sections" aria-label="Open menu">
+          {NAV.find(([id]) => id === active)?.[1] ?? 'Menu'}
+          <i aria-hidden="true" />
+        </button>
+        <nav id="sections" popover="auto" onClick={(e) => (e.target as HTMLElement).closest('a') && e.currentTarget.matches(':popover-open') && e.currentTarget.hidePopover()}>
+          <button type="button" className="menu-close" popoverTarget="sections" popoverTargetAction="hide" aria-label="Close menu">×</button>
           {NAV.map(([id, label]) => (
             <a key={id} href={`#${id}`} aria-current={active === id ? 'true' : undefined}>{label}</a>
           ))}
-          <a href={REPO}>GitHub</a>
         </nav>
       </header>
       </div>
@@ -153,19 +184,50 @@ export default function App() {
             </section>
             <Estimator site={data} />
             <Method site={data} />
+            <Author />
           </>
         )}
       </main>
       <footer>
+        <details className="disclaimer">
+          <summary>
+            <b>Disclaimer</b>
+            <span>Personal research project. Estimates, not professional advice.</span>
+          </summary>
+          <ul>
+            <li>
+              This is a personal research project. It is not financial, investment, legal or housing advice, so do not
+              sign, price or trade anything on it alone.
+            </li>
+            <li>
+              Forecasts and price estimates come from simple statistical models of public data. They can be wrong, and a
+              good past test does not promise a good next one.
+            </li>
+            <li>
+              Rents shown are asking rents, not signed ones. The daily list is one landlord's and may be out of date.
+              Check the original listing before relying on a price.
+            </li>
+            <li>
+              Not affiliated with or endorsed by Zillow, the Bureau of Labor Statistics, the Census Bureau,
+              OpenStreetMap, Madison Property Management or the University of Wisconsin.
+            </li>
+            <li>This page sets no cookies and has no trackers. GitHub, which hosts it, keeps ordinary server logs.</li>
+          </ul>
+        </details>
         <p>
-          Built by <a href="https://aansensei.dev">An Nguyen</a>. Part 1 of a series on hidden inflation. Part 2 is{' '}
-          <a href="https://github.com/aansensei/shrinkflation-detective">The Shrinkflation Detective</a>.
+          Built by <a href="https://aansensei.dev" target="_blank" rel="noreferrer">An Nguyen</a>. Part 1 of a series on
+          hidden inflation. Part 2 is{' '}
+          <a href="https://github.com/aansensei/shrinkflation-detective" target="_blank" rel="noreferrer">
+            The Shrinkflation Detective
+          </a>
+          .
         </p>
         <p>
           Rent index data from Zillow Research. CPI from the U.S. Bureau of Labor Statistics. Map outlines from the U.S.
-          Census Bureau. Not affiliated with any of them.
+          Census Bureau. Campus outline © OpenStreetMap contributors.
         </p>
       </footer>
+      <ToTop />
     </>
   );
 }

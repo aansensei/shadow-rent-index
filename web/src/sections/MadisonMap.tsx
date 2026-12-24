@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { monthAdd, monthName, money, signed, type Geo, type Site, type Zip } from '../data';
+import { dayName, monthAdd, monthName, money, quantile, signed, type Geo, type Site, type Zip } from '../data';
 
 // three.js is only fetched when the map section renders
 const Relief = lazy(() => import('./Relief'));
@@ -45,6 +45,7 @@ function Spark({ history }: { history: Zip['history'] }) {
 
 export default function MadisonMap({ site, geo }: { site: Site; geo: Geo }) {
   const [picked, setPicked] = useState('53703');
+  const [focus, setFocus] = useState(false);
   const [back, setBack] = useState(0);
   const [playing, setPlaying] = useState(false);
   // months available for time travel: each needs the month a year before it for its change
@@ -68,8 +69,14 @@ export default function MadisonMap({ site, geo }: { site: Site; geo: Geo }) {
   const values = Object.fromEntries(Object.entries(site.zips).map(([code, z]) => [code, at(z)]));
   // counted from the newest month, because the picked ZIP may not reach back that far
   const month = monthName(monthAdd(site.madison.month, -back));
+  // Zillow has no index for the campus itself, so it shows the middle of its current listings
+  const campusHomes = site.listings.units
+    .filter((u) => u.whole && u.area === 'Campus')
+    .map((u) => u.rent)
+    .sort((a, b) => a - b);
+  const campusRent = back === 0 && campusHomes.length ? quantile(campusHomes, 0.5) : null;
   const zip = site.zips[picked];
-  const now = at(zip);
+  const now = zip ? at(zip) : null;
   const ranked = Object.entries(site.zips)
     .flatMap(([code, z]) => (at(z) ? [{ code, ...at(z)! }] : []))
     .sort((a, b) => b.rent - a.rent);
@@ -102,13 +109,20 @@ export default function MadisonMap({ site, geo }: { site: Site; geo: Geo }) {
           />
           <b>{month}</b>
         </div>
-        <Suspense fallback={<div className="relief">Building the map…</div>}>
-          <Relief geo={geo} values={values} names={NAMES} ceiling={ceiling} picked={picked} onPick={setPicked} />
-        </Suspense>
+        <div className="zoom" role="group" aria-label="Map view">
+          <button type="button" aria-pressed={!focus} onClick={() => setFocus(false)}>Whole metro</button>
+          <button type="button" aria-pressed={focus} onClick={() => setFocus(true)}>Campus and Isthmus</button>
+        </div>
+        <div className="stage">
+          <Suspense fallback={<div className="relief">Building the map…</div>}>
+            <Relief geo={geo} values={values} names={NAMES} ceiling={ceiling} picked={picked} campusRent={campusRent} focus={focus} onPick={setPicked} />
+          </Suspense>
+        </div>
         <ul className="map-key">
           <li><i className="key sun" />Pillar height: typical asking rent</li>
           <li><i className="ramp" />Ground: change in a year, falling, flat, up 5% or more</li>
           <li><i className="blank" />Not enough data</li>
+          <li><i className="key campus" />UW campus</li>
           <li>Drag to turn, click a place, double click to reset</li>
         </ul>
       </div>
@@ -122,7 +136,27 @@ export default function MadisonMap({ site, geo }: { site: Site; geo: Geo }) {
             <Spark history={zip.history} />
           </div>
         )}
+        {picked === 'campus' && (
+          <div className="zip-card">
+            <h3>UW campus</h3>
+            <p className="muted">Listings, {dayName(site.listings.date)}</p>
+            <p className="big">{campusRent === null ? 'no data' : money(campusRent)}<small>{campusRent === null ? '' : ' a month'}</small></p>
+            <p>
+              {campusRent === null
+                ? 'Listings are collected from today on, so there is no figure for past months.'
+                : `The middle of ${campusHomes.length} homes listed as Campus by Madison Property Management. A different measure from the ZIP figures, so it has no pillar.`}
+            </p>
+          </div>
+        )}
         <ul className="zip-list">
+          {campusRent !== null && (
+            <li className="campus-row">
+              <button type="button" aria-pressed={picked === 'campus'} onClick={() => setPicked('campus')}>
+                <span><i className="key campus" /> UW campus, listings</span>
+                <b>{money(campusRent)}</b>
+              </button>
+            </li>
+          )}
           {ranked.map(({ code, rent }) => (
             <li key={code}>
               <button type="button" aria-pressed={code === picked} onClick={() => setPicked(code)}>

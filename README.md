@@ -40,7 +40,7 @@ Root mean square error in percentage points, test months from January 2021. The 
 
 ### A dashboard that filters itself
 
-Filter by bedrooms, area, price band or move in month and every number and chart follows: median with a bootstrap 95% interval, total asking rent (rent roll), rent per square foot, income needed at 30% of pay, and a sortable listing table with CSV download. Day to day changes (new, gone, raised, cut) appear from the second collection.
+Filter by bedrooms, area, price band or move in month and every number and chart follows: median with a bootstrap 95% interval, total asking rent (rent roll), rent per square foot, income needed at 30% of pay, a box plot of the selection against all homes, and a sortable listing table with CSV download. Day to day changes (new, gone, raised, cut) appear from the second collection.
 
 ![Filters, headline figures and four charts](docs/images/dashboard.png)
 
@@ -54,7 +54,7 @@ A hedonic model (ordinary least squares on log rent) refitted on every build. Wi
 
 ### Madison
 
-A model of the metro you can turn: a pillar for typical asking rent in each ZIP code, casting a real shadow, on ground colored by the change over a year. Play the years to watch the pillars grow. Drawn with three.js, which is only downloaded with this section.
+A model of the metro you can turn: a pillar for typical asking rent in each ZIP code, casting a real shadow, on ground colored by the change over a year. Play the years to watch the pillars grow, or zoom to the UW campus and the Isthmus. Drawn with three.js, which is only downloaded with this section. Campus outline © OpenStreetMap contributors.
 
 ![Map of Madison ZIP codes with a rent post on each](docs/images/madison.png)
 
@@ -81,6 +81,7 @@ No server, no database, no secrets, and nothing runs on a personal computer.
 | [CPI rent of primary residence](https://fred.stlouisfed.org/series/CUUR0000SEHA) (BLS via FRED) | the official figure | monthly |
 | [Madison Property Management](https://www.madisonproperty.com/SearchResults) | asking rent of each listed home | daily |
 | [Census TIGERweb](https://tigerweb.geo.census.gov/) | ZIP and lake outlines | fetched once |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | UW campus outline | fetched once |
 
 The listing collector sends one page request a day under its own name and stops if `robots.txt` disallows that page. If a source fails, the last good copy stays on the site, it is marked old, and the run turns red.
 
@@ -134,4 +135,8 @@ Trang còn có:
 
 Part 1 of a series on hidden inflation. Part 2 is [The Shrinkflation Detective](https://github.com/aansensei/shrinkflation-detective), which tracks shrinking package sizes.
 
-Not affiliated with Zillow, BLS, the Census Bureau or Madison Property Management. Code under the [MIT License](LICENSE).
+## Disclaimer
+
+A personal research project, not financial, investment, legal or housing advice. Forecasts and price estimates are statistical models of public data and can be wrong. Rents shown are asking rents, and the daily list is one landlord's. Not affiliated with or endorsed by Zillow, BLS, the Census Bureau, OpenStreetMap, Madison Property Management or the University of Wisconsin.
+
+Code under the [MIT License](LICENSE).

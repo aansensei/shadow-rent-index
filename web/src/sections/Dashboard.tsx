@@ -54,6 +54,81 @@ function Figure({ label, value, format, note }: { label: string; value: number; 
   );
 }
 
+/** The quartiles, the whiskers (furthest rent within 1.5 boxes of the box) and the rents beyond them. */
+function summary(rents: number[]) {
+  const list = sorted(rents);
+  const [q1, mid, q3] = [0.25, 0.5, 0.75].map((s) => quantile(list, s));
+  const reach = 1.5 * (q3 - q1);
+  const inside = list.filter((r) => r >= q1 - reach && r <= q3 + reach);
+  return { q1, mid, q3, low: inside[0], high: inside.at(-1)!, beyond: list.filter((r) => r < q1 - reach || r > q3 + reach) };
+}
+
+function BoxPlot({ selected, all }: { selected: number[]; all: number[] }) {
+  const [ref, width] = useWidth<HTMLDivElement>(900);
+  const max = Math.ceil(Math.max(1000, ...all, ...selected) / 1000) * 1000;
+  const left = width < 560 ? 64 : 96;
+  const x = (rent: number) => left + (rent / max) * (width - left - 14);
+  const step = width < 560 ? 2000 : 1000;
+  const row = (rents: number[], label: string, y: number, faint: boolean) => {
+    const box = rents.length ? summary(rents) : null;
+    return (
+      <g className={faint ? 'bp faint' : 'bp'} style={{ transform: `translateY(${y}px)` }}>
+        <text className="tick" x="0" y="22">{label}</text>
+        {box && (
+          <>
+            <line className="whisker" y1="18" y2="18" x1={x(box.low)} x2={x(box.high)} />
+            <line className="whisker" y1="8" y2="28" x1={x(box.low)} x2={x(box.low)} />
+            <line className="whisker" y1="8" y2="28" x1={x(box.high)} x2={x(box.high)} />
+            <rect className="quart" y="2" height="32" style={{ x: x(box.q1), width: Math.max(2, x(box.q3) - x(box.q1)) }} />
+            <rect className="median" y="2" width="3" height="32" style={{ x: x(box.mid) - 1.5 }} />
+            {box.beyond.map((rent, i) => <circle key={i} className="beyond" cx={x(rent)} cy="18" r="3.5" />)}
+          </>
+        )}
+      </g>
+    );
+  };
+  const box = selected.length ? summary(selected) : null;
+  return (
+    <figure className="panel boxplot">
+      <h3>Box plot of the selection</h3>
+      <p className="muted">
+        The box holds the middle half and the white line is the median. Whiskers reach the furthest rent within one and a
+        half box lengths, and dots are the unusual ones beyond.
+      </p>
+      <div ref={ref}>
+        <svg width={width} height="130" role="img" aria-label="Box plot of rent for the selected homes and for all homes">
+          {Array.from({ length: max / step + 1 }, (_, i) => i * step).map((tick) => (
+            <g key={tick}>
+              <line className="grid" x1={x(tick)} x2={x(tick)} y1="0" y2="108" />
+              <text className="tick" x={x(tick)} y="125" textAnchor={tick === 0 ? 'start' : tick === max ? 'end' : 'middle'}>
+                ${tick / 1000}k
+              </text>
+            </g>
+          ))}
+          {row(selected, 'Selected', 14, false)}
+          {row(all, 'All homes', 66, true)}
+        </svg>
+      </div>
+      {box ? (
+        <dl className="five">
+          {([['Low whisker', box.low], ['25th percentile', box.q1], ['Median', box.mid], ['75th percentile', box.q3], ['High whisker', box.high]] as const).map(([name, value]) => (
+            <div key={name}>
+              <dt>{name}</dt>
+              <dd>{money(value)}</dd>
+            </div>
+          ))}
+          <div>
+            <dt>Unusual</dt>
+            <dd>{box.beyond.length}</dd>
+          </div>
+        </dl>
+      ) : (
+        <p className="readout">No homes match these filters.</p>
+      )}
+    </figure>
+  );
+}
+
 function Columns({ title, hint, bars, picked, onPick }: {
   title: string;
   hint: string;
@@ -279,7 +354,7 @@ function Listings({ units, date }: { units: Unit[]; date: string }) {
   };
 
   return (
-    <figure className="panel wide">
+    <figure className="panel wide listings">
       <div className="panel-head">
         <div>
           <h3>Listings</h3>
@@ -402,6 +477,8 @@ export default function Dashboard({ site }: { site: Site }) {
         <Figure label="Median per sq ft" value={sum.foot} format={(n) => `$${n.toFixed(2)}`} note="monthly" />
         <Figure label="Income needed" value={sum.median * 40} format={money} note="a year, for the median at 30% of pay" />
       </dl>
+
+      <BoxPlot selected={chosen.map((u) => u.rent)} all={units.filter((u) => filters.all || u.whole).map((u) => u.rent)} />
 
       <p className="changes">
         {latest.changes

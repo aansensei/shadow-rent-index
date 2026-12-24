@@ -1,10 +1,12 @@
-"""One time download of Madison area ZIP and lake outlines from the Census TIGERweb service.
+"""One time download of Madison area outlines: ZIPs and lakes from the Census TIGERweb service,
+and the UW campus from OpenStreetMap.
 
 The result is committed as web/public/data/geo.json.
 """
 
 import json
 import urllib.parse
+import urllib.request
 from pathlib import Path
 
 from collect import ZIPS, fetch
@@ -33,6 +35,21 @@ def query(layer, where, fields):
     return json.loads(fetch(f"{BASE}{layer}/query?{params}"))["features"]
 
 
+def campus_rings():
+    params = urllib.parse.urlencode({
+        "q": "University of Wisconsin-Madison",
+        "format": "jsonv2",
+        "polygon_geojson": 1,
+        "polygon_threshold": 0.0004,
+        "limit": 1,
+    })
+    request = urllib.request.Request(
+        f"https://nominatim.openstreetmap.org/search?{params}", headers={"User-Agent": "rent-map-outline/1.0"}
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return rings(json.load(response)[0]["geojson"])
+
+
 def rings(geometry):
     polygons = geometry["coordinates"] if geometry["type"] == "MultiPolygon" else [geometry["coordinates"]]
     return [ring for polygon in polygons for ring in polygon]
@@ -46,6 +63,7 @@ def main():
     payload = {
         "zips": {f["properties"]["ZCTA5"]: rings(f["geometry"]) for f in zips},
         "lakes": {f["properties"]["NAME"]: rings(f["geometry"]) for f in water},
+        "campus": campus_rings(),
     }
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")

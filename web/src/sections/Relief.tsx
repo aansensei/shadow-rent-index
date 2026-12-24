@@ -10,13 +10,28 @@ type Props = {
   names: Record<string, string>;
   ceiling: number;
   picked: string;
+  /** Median asking rent of the campus listings, only for the current month. */
+  campusRent: number | null;
+  focus: boolean;
   onPick: (code: string) => void;
 };
 
 const WIDTH = 10;
-const TALLEST = 2.2;
+const TALLEST = 2.6;
 const SLAB = 0.14;
 const HOME = { turn: -0.2, pitch: 0.82 };
+const CORE = ['53703', '53715', '53726', '53713'];
+
+/** A pillar one unit tall, shaded from its foot to its top. */
+function pillarShape(foot: string, top: string) {
+  const geometry = new THREE.CylinderGeometry(0.11, 0.11, 1, 28).rotateX(Math.PI / 2).translate(0, 0, 0.5);
+  const low = new THREE.Color(foot);
+  const high = new THREE.Color(top);
+  const height = geometry.getAttribute('position');
+  const colors = Array.from({ length: height.count }, (_, i) => low.clone().lerp(high, height.getZ(i)).toArray()).flat();
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  return geometry;
+}
 
 /** Teal where rent fell over the year, pale where flat, violet where it rose. */
 function tint(change: number | null | undefined) {
@@ -111,13 +126,28 @@ export default function Relief(props: Props) {
     scene.add(floor);
 
     const lakes = Object.entries(geo.lakes).map(([name, rings]) => ({ name, rings: rings.map(flat) }));
-    const water = new THREE.MeshLambertMaterial({ color: '#9fcbe6' });
+    const water = new THREE.MeshLambertMaterial({ color: '#93c6e8' });
     for (const { rings } of lakes) {
       const mesh = new THREE.Mesh(new THREE.ShapeGeometry(toShapes(rings)), water);
       mesh.position.z = 0.02;
       mesh.receiveShadow = true;
       scene.add(mesh);
+      for (const ring of rings) {
+        const shore = new THREE.LineLoop(
+          new THREE.BufferGeometry().setFromPoints(ring.map(([x, y]) => new THREE.Vector3(x, y, 0.03))),
+          new THREE.LineBasicMaterial({ color: '#ffffff' }),
+        );
+        scene.add(shore);
+      }
     }
+
+    const campusRings = geo.campus.map(flat);
+    const campusShape = new THREE.ExtrudeGeometry(toShapes(campusRings), { depth: SLAB + 0.035, bevelEnabled: false });
+    const campus = new THREE.Mesh(campusShape, new THREE.MeshLambertMaterial({ color: '#d9363e' }));
+    campus.receiveShadow = true;
+    campus.userData.code = 'campus';
+    campus.add(new THREE.LineSegments(new THREE.EdgesGeometry(campusShape, 40), new THREE.LineBasicMaterial({ color: '#ffffff' })));
+    scene.add(campus);
 
     const tag = (text: string, className: string) => {
       const element = document.createElement('span');
@@ -129,8 +159,11 @@ export default function Relief(props: Props) {
     const lakeTags = lakes
       .filter(({ name }) => name === 'Mendota Lk' || name === 'Monona Lk')
       .map(({ name, rings }) => ({ at: middle(rings[0]), element: tag(`Lake ${name.replace(' Lk', '')}`, 'relief-lake') }));
+    const campusTag = { at: middle(campusRings[0]), element: tag('', 'relief-campus') };
 
-    const post = new THREE.CylinderGeometry(0.11, 0.11, 1, 28).rotateX(Math.PI / 2).translate(0, 0, 0.5);
+    const amber = pillarShape('#b86503', '#ffc44d');
+    const ink = pillarShape('#17192a', '#6a63bd');
+    const collar = new THREE.RingGeometry(0.135, 0.19, 32);
     const blocks = Object.entries(geo.zips).map(([code, raw]) => {
       const rings = raw.map(flat);
       // a lake lying wholly inside a ZIP is cut out of its block, so the water shows
@@ -147,7 +180,10 @@ export default function Relief(props: Props) {
       scene.add(mesh);
       const main = rings.reduce((a, b) => (area(b) > area(a) ? b : a));
       const at = middle(main);
-      const pillar = new THREE.Mesh(post, new THREE.MeshLambertMaterial({ color: '#f7a521' }));
+      const pillar = new THREE.Mesh(amber, new THREE.MeshLambertMaterial({ vertexColors: true }));
+      const ring = new THREE.Mesh(collar, new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+      ring.position.z = 0.006;
+      pillar.add(ring);
       pillar.position.set(at.x, at.y, SLAB);
       pillar.scale.z = 0.001;
       pillar.castShadow = true;
@@ -161,6 +197,7 @@ export default function Relief(props: Props) {
         side,
         rim,
         pillar,
+        rings,
         corners: rings.flat(),
         at,
         height: 0,
@@ -169,9 +206,18 @@ export default function Relief(props: Props) {
       };
     });
 
+    // a label is as good a target as the place it names
+    const choose = (code: string) => {
+      if (latest.current.values[code] || (code === 'campus' && latest.current.campusRent !== null)) latest.current.onPick(code);
+    };
+    campusTag.element.onclick = () => choose('campus');
+    for (const b of blocks) b.element.onclick = () => choose(b.code);
+
     const still = reducedMotion();
-    const view = { turn: still ? HOME.turn : -0.75, pitch: still ? HOME.pitch : 1.5 };
+    const view = { turn: still ? HOME.turn : -0.75, pitch: still ? HOME.pitch : 1.5, zoom: 0 };
     const aim = { ...HOME };
+    // blocks under the campus, which rides up with them
+    const under = blocks.filter((b) => campusRings[0].some((p) => b.rings.some((ring) => inside(p, ring))));
     let over = '';
     let frame = 0;
     let visible = false;
@@ -184,36 +230,54 @@ export default function Relief(props: Props) {
       return [((spot.x + 1) / 2) * box.clientWidth, ((1 - spot.y) / 2) * box.clientHeight] as const;
     };
 
-    // pull the camera back until every block fits, at whatever angle it is turned
-    const frameAll = () => {
+    const stand = (target: THREE.Vector3, distance: number) => {
+      camera.position.set(
+        target.x + distance * Math.cos(view.pitch) * Math.sin(view.turn),
+        target.y - distance * Math.cos(view.pitch) * Math.cos(view.turn),
+        target.z + distance * Math.sin(view.pitch),
+      );
+      camera.lookAt(target);
+      camera.updateMatrixWorld();
+    };
+
+    // where the camera has to be for every point to fit, at whatever angle it is turned
+    const fit = (points: [number, number, number][]) => {
       let distance = 30;
       const target = new THREE.Vector3(0, 0, 0.6);
-      for (let pass = 0; pass < 3; pass++) {
-        camera.position.set(
-          target.x + distance * Math.cos(view.pitch) * Math.sin(view.turn),
-          target.y - distance * Math.cos(view.pitch) * Math.cos(view.turn),
-          target.z + distance * Math.sin(view.pitch),
-        );
-        camera.lookAt(target);
-        camera.updateMatrixWorld();
-        let [left, right, bottom, top] = [1, -1, 1, -1];
-        for (const b of blocks) {
-          const reach: [number, number, number][] = [...b.corners.map(([x, y]): [number, number, number] => [x, y, 0]), [b.at.x, b.at.y, b.height + 0.45]];
-          for (const point of reach) {
-            spot.set(...point).project(camera);
-            left = Math.min(left, spot.x);
-            right = Math.max(right, spot.x);
-            bottom = Math.min(bottom, spot.y);
-            top = Math.max(top, spot.y);
-          }
+      for (let pass = 0; pass < 4; pass++) {
+        stand(target, distance);
+        let [left, right, bottom, top] = [Infinity, -Infinity, Infinity, -Infinity];
+        for (const point of points) {
+          spot.set(...point).project(camera);
+          left = Math.min(left, spot.x);
+          right = Math.max(right, spot.x);
+          bottom = Math.min(bottom, spot.y);
+          top = Math.max(top, spot.y);
         }
         const half = Math.tan((camera.fov * Math.PI) / 360) * distance;
         const across = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
         const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
         target.addScaledVector(across, ((left + right) / 2) * half * camera.aspect);
         target.addScaledVector(up, ((bottom + top) / 2) * half);
-        distance *= Math.max((right - left) / 2, (top - bottom) / 2) / 0.97;
+        distance *= Math.max((right - left) / 2, (top - bottom) / 2) / 0.96;
       }
+      return { target, distance };
+    };
+
+    const reach = (list: typeof blocks) =>
+      list.flatMap((b) => [
+        ...b.corners.map(([x, y]): [number, number, number] => [x, y, 0]),
+        [b.at.x, b.at.y, b.height * (1 - 0.4 * view.zoom) + 0.45] as [number, number, number],
+      ]);
+
+    const frameAll = () => {
+      const metro = fit(reach(blocks));
+      if (view.zoom < 0.001) return stand(metro.target, metro.distance);
+      const centre = fit([
+        ...reach(blocks.filter((b) => CORE.includes(b.code))),
+        ...campusRings[0].map(([x, y]): [number, number, number] => [x, y, 0]),
+      ]);
+      stand(metro.target.lerp(centre.target, view.zoom), metro.distance + (centre.distance - metro.distance) * view.zoom);
     };
 
     const placeTags = () => {
@@ -226,13 +290,19 @@ export default function Relief(props: Props) {
           .map((lift) => new DOMRect(x - w / 2, y - h - lift * (h + 2), w, h))
           .find((r) => !taken.some((t) => r.left < t.right && r.right > t.left && r.top < t.bottom && r.bottom > t.top));
         const rect = free ?? new DOMRect(x - w / 2, y - h, w, h);
-        element.style.visibility = free || forced ? 'visible' : 'hidden';
+        const offMap = x < 0 || x > box.clientWidth || y < 0 || y > box.clientHeight;
+        element.style.visibility = !offMap && (free || forced) ? 'visible' : 'hidden';
         element.style.transform = `translate(${Math.round(rect.x)}px, ${Math.round(rect.y)}px)`;
         if (free || forced) taken.push(rect);
       };
-      const { values, picked } = latest.current;
       const rank = (code: string) => (code === over ? 2e6 : code === picked ? 1e6 : values[code]?.rent ?? 0);
-      // lake names claim their spot first, so the water stays identifiable
+      const { values, picked } = latest.current;
+      // like the ZIP labels: the price alone until the campus is chosen or pointed at
+      const { campusRent } = latest.current;
+      const named = picked === 'campus' || over === 'campus';
+      campusTag.element.textContent = campusRent === null ? 'UW campus' : named ? `UW campus ${money(campusRent)}` : money(campusRent);
+      put(campusTag.element, toScreen(campusTag.at.x, campusTag.at.y, SLAB + campus.position.z + 0.06), true);
+      // lake names go next, so the water stays identifiable
       for (const lake of lakeTags) put(lake.element, toScreen(lake.at.x, lake.at.y, 0.02), false);
       for (const b of [...blocks].sort((a, z) => rank(z.code) - rank(a.code))) {
         const value = values[b.code];
@@ -260,17 +330,21 @@ export default function Relief(props: Props) {
       const { values, picked, ceiling } = latest.current;
       view.turn = near(view.turn, aim.turn);
       view.pitch = near(view.pitch, aim.pitch);
+      view.zoom = near(view.zoom, latest.current.focus ? 1 : 0);
       blocks.forEach((b, i) => {
         const value = values[b.code];
         // pillars rise one after another the first time the map is seen
         const due = still || now - started > i * 45;
         b.height = value ? (value.rent / ceiling) * TALLEST : 0;
-        b.pillar.scale.z = near(b.pillar.scale.z, due ? Math.max(0.001, b.height) : 0.001);
+        // seen up close the pillars slim down and shorten together, so the ground stays readable
+        const slim = 1 - 0.55 * view.zoom;
+        b.pillar.scale.x = b.pillar.scale.y = slim;
+        b.pillar.scale.z = near(b.pillar.scale.z, due ? Math.max(0.001, b.height * (1 - 0.4 * view.zoom)) : 0.001);
         b.pillar.visible = Boolean(value);
         if (!due) moving = true;
         b.mesh.position.z = near(b.mesh.position.z, b.code === picked ? 0.16 : b.code === over ? 0.08 : 0);
         b.pillar.position.z = SLAB + b.mesh.position.z;
-        (b.pillar.material as THREE.MeshLambertMaterial).color.set(b.code === picked ? '#c46a04' : '#f7a521');
+        b.pillar.geometry = b.code === picked ? ink : amber;
         const goal = tint(value?.change);
         b.color.lerp(goal, ease);
         if (Math.abs(b.color.r - goal.r) + Math.abs(b.color.g - goal.g) + Math.abs(b.color.b - goal.b) > 0.01) moving = true;
@@ -278,6 +352,9 @@ export default function Relief(props: Props) {
         b.side.color.copy(b.color).multiplyScalar(0.7);
         (b.rim.material as THREE.LineBasicMaterial).color.set(b.code === picked ? '#17192a' : '#ffffff');
       });
+      const chosen = picked === 'campus' ? 0.16 : over === 'campus' ? 0.08 : 0;
+      campus.position.z = near(campus.position.z, Math.max(chosen, ...under.map((b) => b.mesh.position.z)));
+      (campus.material as THREE.MeshLambertMaterial).color.set(picked === 'campus' ? '#9d1620' : '#d9363e');
       frameAll();
       renderer.render(scene, camera);
       placeTags();
@@ -316,7 +393,7 @@ export default function Relief(props: Props) {
         new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((event.clientY - rect.top) / rect.height) * 2),
         camera,
       );
-      return (ray.intersectObjects(blocks.flatMap((b) => [b.mesh, b.pillar]), false)[0]?.object.userData.code as string | undefined) ?? '';
+      return (ray.intersectObjects([campus, ...blocks.flatMap((b) => [b.mesh, b.pillar])], false)[0]?.object.userData.code as string | undefined) ?? '';
     };
     let drag: { x: number; y: number; turn: number; pitch: number; moved: boolean } | null = null;
     const canvas = renderer.domElement;
@@ -330,7 +407,7 @@ export default function Relief(props: Props) {
         const dy = event.clientY - drag.y;
         drag.moved ||= Math.abs(dx) + Math.abs(dy) > 5;
         aim.turn = drag.turn - dx * 0.006;
-        aim.pitch = Math.max(0.45, Math.min(1.5, drag.pitch + dy * 0.004));
+        aim.pitch = Math.max(0.45, Math.min(1.15, drag.pitch + dy * 0.004));
       } else {
         over = hit(event);
         canvas.style.cursor = over ? 'pointer' : 'grab';
@@ -340,7 +417,7 @@ export default function Relief(props: Props) {
     canvas.onpointerup = (event) => {
       const code = drag && !drag.moved ? hit(event) : '';
       drag = null;
-      if (code && latest.current.values[code]) latest.current.onPick(code);
+      if (code) choose(code);
     };
     canvas.onpointercancel = () => (drag = null);
     canvas.onpointerleave = () => {
@@ -359,11 +436,13 @@ export default function Relief(props: Props) {
       size.disconnect();
       sight.disconnect();
       scene.traverse((object) => {
-        if (object instanceof THREE.Mesh || object instanceof THREE.LineSegments) {
+        if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
           object.geometry.dispose();
           [object.material].flat().forEach((m) => m.dispose());
         }
       });
+      amber.dispose();
+      ink.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       box.replaceChildren();
