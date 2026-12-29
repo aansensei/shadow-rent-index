@@ -462,7 +462,7 @@ export default function Dashboard({ site }: { site: Site }) {
       <h2 id="dashboard-title">Today's market, cut any way</h2>
       <p className="lead">
         {units.filter((u) => u.whole).length} homes listed on {dayName(site.listings.date)}. Every number and chart follows
-        your filters, and the data refreshes each morning.
+        your filters, and the data refreshes every day.
       </p>
       <div className="filters">
         {chips('Bedrooms', ['0', '1', '2', '3', '4'], filters.beds, bedLabel, (beds) => set({ beds }))}

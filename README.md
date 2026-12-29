@@ -69,7 +69,7 @@ Every home listed today by one local landlord, one dot each.
 ## How it works
 
 ```
-GitHub Actions, every day at 13:17 UTC
+GitHub Actions, daily, scheduled for 13:17 UTC (GitHub often starts it hours later)
   pipeline/collect.py   read four public sources, save them under data/
   pipeline/build.py     compute the delay, forecast, backtest and price model, write site.json
   web/                  React and TypeScript, hand drawn SVG charts, three.js map, published on GitHub Pages

@@ -42,7 +42,7 @@ export default function Estimator({ site }: { site: Site }) {
     <section id="estimate" aria-labelledby="estimate-title">
       <h2 id="estimate-title">What should a home like this ask?</h2>
       <p className="lead">
-        A price model fitted this morning on {model.n} listed homes. It explains {Math.round(model.r2 * 100)}% of the
+        A price model refitted every day on {model.n} listed homes. It explains {Math.round(model.r2 * 100)}% of the
         differences in rent, and its typical miss on a home it has not seen is {model.typicalMiss}%.
       </p>
       <div className="estimator">

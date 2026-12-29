@@ -72,7 +72,7 @@ function Method({ site }: { site: Site }) {
   ] as const;
   return (
     <section className="method" id="method" aria-labelledby="method-title">
-      <h2 id="method-title">Collected every morning by GitHub Actions</h2>
+      <h2 id="method-title">Collected every day by GitHub Actions</h2>
       <p>
         No server and no database. A scheduled job reads four public sources, saves what it finds in the repository,
         and republishes this page. If a source stops answering, the last good copy stays up and is marked old.
@@ -163,6 +163,9 @@ export default function App() {
               <p className="lead">
                 Inflation reports average what every tenant pays, including leases signed long ago. Asking rents show
                 what a new lease costs now. Drag the violet shadow back in time and watch it fit.
+              </p>
+              <p className="updated">
+                Last updated <time dateTime={data.listings.date}>{dayName(data.listings.date)}</time>
               </p>
               <LagChart site={data} />
             </section>

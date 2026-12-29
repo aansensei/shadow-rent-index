@@ -35,6 +35,7 @@ nav a:hover { color: var(--ink); text-decoration: underline; }
 main > section { padding-block: clamp(56px, 8vw, 112px); }
 .hero { padding-top: clamp(16px, 2vw, 28px) !important; }
 .lead { font-size: clamp(1.05rem, 1.5vw, 1.25rem); color: var(--soft); max-width: 62ch; margin-top: 18px; }
+.updated { margin-top: 12px; font-size: 0.9rem; color: var(--soft); }
 .muted, figcaption, .source { color: var(--soft); font-size: 0.9rem; }
 .big { font: 700 clamp(3rem, 7vw, 5.4rem)/1 var(--display); letter-spacing: -0.04em; margin: 4px 0 10px; font-variant-numeric: tabular-nums; }
 .big small { font-size: 1rem; font-weight: 400; letter-spacing: 0; font-family: 'Instrument Sans Variable', sans-serif; }
@@ -325,7 +326,7 @@ html:has(nav:popover-open) { overflow: hidden; }
 
 h1 { font-size: clamp(2.4rem, 5.4vw, 4.4rem); max-width: 21ch; }
 .hero { text-align: center; }
-.hero > h1, .hero > .lead { margin-inline: auto; }
+.hero > h1, .hero > .lead, .hero > .updated { margin-inline: auto; }
 .hero .lag { text-align: left; }
 main > section:not(.method) > h2, main > section:not(.method) > .lead, .night .inner > h2 { text-align: center; margin-inline: auto; }
 
