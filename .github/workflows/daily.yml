@@ -3,8 +3,9 @@ name: Daily collect and publish
 # Reads the public sources, commits what changed under data/, and publishes the site on GitHub Pages.
 on:
   schedule:
-    # 13:17 UTC, early morning in Madison. Off the hour to avoid the busiest scheduling slot.
-    - cron: "17 13 * * *"
+    # Two runs a day, so a late or failed one is covered by the other. GitHub often starts scheduled runs
+    # hours late. Off the hour to avoid the busiest scheduling slot.
+    - cron: "17 7,15 * * *"
   push:
     branches: [main]
     paths-ignore: ["README.md", "docs/**"]
@@ -35,12 +36,15 @@ jobs:
         run: python -m unittest discover -s pipeline
       - name: Collect today's data
         if: github.event_name != 'push'
+        # snapshots are dated by the day in Madison, so both runs land on the same date
+        env:
+          TZ: America/Chicago
         run: |
           python pipeline/collect.py
           git add data
           if ! git diff --cached --quiet; then
             git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -m "data: collect $(date -u +%F)"
+              commit -m "data: collect $(date +%F)"
             git pull --rebase
             git push
           fi

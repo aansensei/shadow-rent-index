@@ -69,7 +69,7 @@ Every home listed today by one local landlord, one dot each.
 ## How it works
 
 ```
-GitHub Actions, daily, scheduled for 13:17 UTC (GitHub often starts it hours later)
+GitHub Actions, twice a day, scheduled for 07:17 and 15:17 UTC (GitHub often starts hours later)
   pipeline/collect.py   read four public sources, save them under data/
   pipeline/build.py     compute the delay, forecast, backtest and price model, write site.json
   web/                  React and TypeScript, hand drawn SVG charts, three.js map, published on GitHub Pages
@@ -86,7 +86,7 @@ No server, no database, no secrets, and nothing runs on a personal computer.
 | [Census TIGERweb](https://tigerweb.geo.census.gov/) | ZIP and lake outlines | fetched once |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | UW campus outline | fetched once |
 
-The listing collector sends one page request a day under its own name and stops if `robots.txt` disallows that page. If a source fails, the last good copy stays on the site, it is marked old, and the run turns red.
+Each listing collector reads its source once per run, twice a day, under its own name and stops if `robots.txt` disallows that page. If a source fails, the last good copy stays on the site, it is marked old, and the run turns red.
 
 **Price model:** log rent on log floor area, bedroom count, bathrooms, area, building type and whether the home is open now.
 

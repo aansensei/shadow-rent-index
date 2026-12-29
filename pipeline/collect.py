@@ -230,7 +230,7 @@ def write_json(path, payload):
 
 
 def run():
-    today = dt.datetime.now(dt.timezone.utc).date().isoformat()
+    today = dt.date.today().isoformat()
     status_path = DATA / "status.json"
     status = json.loads(status_path.read_text(encoding="utf-8")) if status_path.exists() else {}
     sources = {
