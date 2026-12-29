@@ -1,7 +1,9 @@
 import json
 import unittest
+import xml.dom.minidom
 
-from build import daily_summary, plan_stats, month_add, shift_fit, year_over_year, zip_summary
+from banner import render
+from build import daily_summary, lag_summary, plan_stats, month_add, shift_fit, year_over_year, zip_summary
 from collect import parse_cpi, parse_listings, parse_plans, parse_zori
 from stats import backtest, changes, least_squares, quantile, record_forecasts
 
@@ -113,6 +115,19 @@ class StatsTests(unittest.TestCase):
         before = [{"id": "a", "rent": 900}, {"id": "b", "rent": 1000}]
         after = [{"id": "b", "rent": 950}, {"id": "c", "rent": 800}]
         self.assertEqual(changes(before, after), {"added": 1, "removed": 1, "raised": 0, "cut": 1})
+
+
+class BannerTests(unittest.TestCase):
+    def test_banner_counts_up_to_the_measured_delay(self):
+        months = [month_add("2015-01", i) for i in range(96)]
+        levels = {m: 100 + i * 0.3 + (i % 17) for i, m in enumerate(months)}
+        market = year_over_year(levels)
+        official = {month_add(m, 5): value for m, value in market.items()}
+        summary = lag_summary(levels, official)
+        svg = render(summary["market"], official, summary, "dark", "-phone")
+        xml.dom.minidom.parseString(svg)
+        self.assertIn("Moved back 5 months", svg)
+        self.assertEqual(svg.count(">months moved back<"), 6)
 
 
 if __name__ == "__main__":

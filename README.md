@@ -1,3 +1,10 @@
+<p align="center"><a href="https://aansensei.dev/shadow-rent-index/"><picture>
+<source media="(max-width: 767px) and (prefers-color-scheme: dark)" srcset="docs/images/banner-dark-phone.svg">
+<source media="(max-width: 767px)" srcset="docs/images/banner-light-phone.svg">
+<source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.svg">
+<img src="docs/images/banner-light.svg" width="900" alt="Animated chart of US rent inflation. The official CPI rent line slides back month by month until it lies on the asking rent line.">
+</picture></a></p>
+
 # Shadow Rent Index
 
 **Rent moves first. Official rent inflation follows about a year later.**
@@ -72,6 +79,7 @@ Every home listed today by one local landlord, one dot each.
 GitHub Actions, twice a day, scheduled for 07:17 and 15:17 UTC (GitHub often starts hours later)
   pipeline/collect.py   read four public sources, save them under data/
   pipeline/build.py     compute the delay, forecast, backtest and price model, write site.json
+  pipeline/banner.py    draw the animated banner above from the same data
   web/                  React and TypeScript, hand drawn SVG charts, three.js map, published on GitHub Pages
 ```
 

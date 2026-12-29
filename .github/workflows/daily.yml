@@ -41,7 +41,8 @@ jobs:
           TZ: America/Chicago
         run: |
           python pipeline/collect.py
-          git add data
+          python pipeline/banner.py
+          git add data docs/images
           if ! git diff --cached --quiet; then
             git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -m "data: collect $(date +%F)"
