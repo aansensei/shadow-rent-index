@@ -15,7 +15,7 @@ Live site: <https://aansensei.dev/shadow-rent-index/>
 
 [English](#what-it-shows) | [Tiếng Việt](#tiếng-việt)
 
-![The official CPI rent line slides back 13 months until it sits on the asking rent line](docs/images/drag-the-shadow.gif)
+![3D map of Madison: a rent post grows on each ZIP code as the months pass, then the view flies down to the UW campus](docs/images/madison.gif)
 
 ## What it shows
 
