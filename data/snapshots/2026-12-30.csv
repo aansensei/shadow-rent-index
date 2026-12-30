@@ -41,8 +41,10 @@ id,beds,baths,sqft,rent,available,area,city,type,lease
 12185_343,3,1,750,1890,8/16/27,Campus,Madison,Flat,Standard
 1224_343,3,1,1261,2875,8/16/27,Campus,Madison,Flat,Standard
 12629_382,1,1.5,920,2025,Now,Downtown,Madison,Condo-Rental,Short Term w/ Renewal
-1263_343,3,1.5,1429,2025,4/1/27,West,Madison,Duplex,Standard
+1263_343,3,1.5,1429,2025,4/5/27,West,Madison,Duplex,Standard
 12670_343,2,1,950,1475,4/7/27,Suburb,Sun Prairie,Apartment,Standard
+12927_343,2,1,1050,1675,8/1/27,Downtown,Madison,Apartment,Standard
+12928_343,0,1,300,1115,8/1/27,Downtown,Madison,Apartment,Standard
 13335_343,0,1,491,1738,8/1/27,Downtown,Madison,Apartment,Standard
 13376_343,2,1,814,2298,7/1/27,Downtown,Madison,Apartment,Standard
 13392_343,2,2,1057,3198,7/1/27,Downtown,Madison,Apartment,Standard
@@ -150,6 +152,7 @@ id,beds,baths,sqft,rent,available,area,city,type,lease
 20613_343,3,1,1078,2495,8/1/27,Downtown,Madison,Flat,Standard
 20613_382,3,1,1078,2195,Now,Downtown,Madison,Flat,Short Term w/ Renewal
 20713_327,1,1,900,1500,1/11/27,Downtown,Madison,Apartment,Sublet
+20713_343,1,1,900,1675,8/1/27,Downtown,Madison,Apartment,Standard
 2077_343,1,1,680,1400,8/16/27,Campus,Madison,Apartment,Standard
 20794_343,2,1.5,1150,1895,Now,West,Madison,Townhome,Standard
 20795_343,2,2.5,1150,1995,Now,West,Madison,Townhome,Standard
@@ -173,6 +176,7 @@ id,beds,baths,sqft,rent,available,area,city,type,lease
 21047_343,3,1,1289,2995,8/16/27,Campus,Madison,Flat,Standard
 21048_343,3,1,1289,2995,8/16/27,Campus,Madison,Flat,Standard
 21049_343,3,1,1289,2995,8/16/27,Campus,Madison,Flat,Standard
+21085_343,2,2,1365,1475,3/1/27,West,Madison,Apartment,Standard
 21244_343,5,2,1577,5500,8/16/27,Campus,Madison,Duplex,Standard
 21245_343,5,2,1298,5500,8/16/27,Campus,Madison,Duplex,Standard
 2193_343,2,1,764,2570,8/15/27,Campus,Madison,Apartment,Standard
@@ -303,9 +307,11 @@ id,beds,baths,sqft,rent,available,area,city,type,lease
 7976_343,3,2,1293,3199,Now,Downtown,Madison,Apartment,Standard
 8654_343,3,2,1304,2699,Now,Downtown,Madison,Apartment,Standard
 8662_343,3,2,1250,2699,Now,Downtown,Madison,Apartment,Standard
-8679_343,0,1,648,1659,2/1/27,Downtown,Madison,Apartment,Standard
+8679_343,0,1,648,1679,2/1/27,Downtown,Madison,Apartment,Standard
 8742_327,6,3,1800,5095,1/1/27,Campus,Madison,Apartment,Sublet
+8742_520,6,3,1800,850,1/1/27,Campus,Madison,Apartment,Sublet
 9177_343,2,1,902,2175,8/1/27,Downtown,Madison,House,Standard
 9279_343,2,1,804,1850,9/1/27,Downtown,Madison,Flat,Standard
 9767_343,2,1,915,1395,Now,Suburb,Mt Horeb,Apartment,Standard
+9780_343,2,1,915,1395,3/5/27,Suburb,Mt Horeb,Apartment,Standard
 980_343,2,1,738,2475,8/16/27,Campus,Madison,House,Standard
