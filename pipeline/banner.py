@@ -12,10 +12,10 @@ DATA = ROOT / "data"
 IMAGES = ROOT / "docs" / "images"
 
 THEMES = {
-    "light": {"bg": "#ffffff", "edge": "#dde0ea", "ink": "#17192a", "soft": "#5b5f75",
-              "sun": "#f59b14", "shade": "#5a54a6", "wait": "#eef0f6"},
-    "dark": {"bg": "#12112b", "edge": "#2c2a55", "ink": "#f5f5fb", "soft": "#a9abc4",
-             "sun": "#ffaa2b", "shade": "#9a93f0", "wait": "#1c1b3d"},
+    "light": {"bg": "#ffffff", "edge": "#dedcea", "ink": "#1b1941", "soft": "#5b5978",
+              "sun": "#f59b14", "shade": "#5a54a6", "wait": "#f4f3f9"},
+    "dark": {"bg": "#14122f", "edge": "#34306e", "ink": "#f4f3f9", "soft": "#b4b0dc",
+             "sun": "#f59b14", "shade": "#8b84e0", "wait": "#1f1d47"},
 }
 
 # positions are in viewBox units; the phone card is shown at about half size, so its type is larger

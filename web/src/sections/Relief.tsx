@@ -33,12 +33,15 @@ function pillarShape(foot: string, top: string) {
   return geometry;
 }
 
-/** Teal where rent fell over the year, pale where flat, violet where it rose. */
+/** A color from the list in styles.css, so the map and the page share one palette. */
+const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+
+/** Orange where rent fell over the year, pale where flat, violet where it rose. */
 function tint(change: number | null | undefined) {
-  if (change === null || change === undefined) return new THREE.Color('#d3d5df');
-  const flat = new THREE.Color('#f1f2f8');
-  if (change < 0) return flat.lerp(new THREE.Color('#3f9e90'), Math.min(1, -change / 3));
-  return flat.lerp(new THREE.Color('#6a63bd'), Math.min(1, change / 5));
+  if (change === null || change === undefined) return new THREE.Color(token('line'));
+  const flat = new THREE.Color(token('day'));
+  if (change < 0) return flat.lerp(new THREE.Color(token('sun-soft')), Math.min(1, -change / 3));
+  return flat.lerp(new THREE.Color(token('shade')), Math.min(1, change / 5));
 }
 
 const inside = ([x, y]: THREE.Vector2Tuple, ring: THREE.Vector2Tuple[]) =>
@@ -111,8 +114,8 @@ export default function Relief(props: Props) {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(22, 1, 1, 200);
     camera.up.set(0, 0, 1);
-    scene.add(new THREE.HemisphereLight('#ffffff', '#b9b6da', 2.75));
-    const sun = new THREE.DirectionalLight('#fff1d6', 1.6);
+    scene.add(new THREE.HemisphereLight(token('card'), token('shade-soft'), 2.75));
+    const sun = new THREE.DirectionalLight(token('card'), 1.6);
     sun.position.set(-7, -4, 7);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -121,12 +124,12 @@ export default function Relief(props: Props) {
     Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
     scene.add(sun);
 
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ color: '#1b1941', opacity: 0.16 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ color: token('ink'), opacity: 0.16 }));
     floor.receiveShadow = true;
     scene.add(floor);
 
     const lakes = Object.entries(geo.lakes).map(([name, rings]) => ({ name, rings: rings.map(flat) }));
-    const water = new THREE.MeshLambertMaterial({ color: '#93c6e8' });
+    const water = new THREE.MeshLambertMaterial({ color: token('lake') });
     for (const { rings } of lakes) {
       const mesh = new THREE.Mesh(new THREE.ShapeGeometry(toShapes(rings)), water);
       mesh.position.z = 0.02;
@@ -135,7 +138,7 @@ export default function Relief(props: Props) {
       for (const ring of rings) {
         const shore = new THREE.LineLoop(
           new THREE.BufferGeometry().setFromPoints(ring.map(([x, y]) => new THREE.Vector3(x, y, 0.03))),
-          new THREE.LineBasicMaterial({ color: '#ffffff' }),
+          new THREE.LineBasicMaterial({ color: token('card') }),
         );
         scene.add(shore);
       }
@@ -143,10 +146,10 @@ export default function Relief(props: Props) {
 
     const campusRings = geo.campus.map(flat);
     const campusShape = new THREE.ExtrudeGeometry(toShapes(campusRings), { depth: SLAB + 0.035, bevelEnabled: false });
-    const campus = new THREE.Mesh(campusShape, new THREE.MeshLambertMaterial({ color: '#d9363e' }));
+    const campus = new THREE.Mesh(campusShape, new THREE.MeshLambertMaterial({ color: token('shade-deep') }));
     campus.receiveShadow = true;
     campus.userData.code = 'campus';
-    campus.add(new THREE.LineSegments(new THREE.EdgesGeometry(campusShape, 40), new THREE.LineBasicMaterial({ color: '#ffffff' })));
+    campus.add(new THREE.LineSegments(new THREE.EdgesGeometry(campusShape, 40), new THREE.LineBasicMaterial({ color: token('card') })));
     scene.add(campus);
 
     const tag = (text: string, className: string) => {
@@ -161,8 +164,8 @@ export default function Relief(props: Props) {
       .map(({ name, rings }) => ({ at: middle(rings[0]), element: tag(`Lake ${name.replace(' Lk', '')}`, 'relief-lake') }));
     const campusTag = { at: middle(campusRings[0]), element: tag('', 'relief-campus') };
 
-    const amber = pillarShape('#b86503', '#ffc44d');
-    const ink = pillarShape('#17192a', '#6a63bd');
+    const amber = pillarShape(token('sun-deep'), token('sun'));
+    const ink = pillarShape(token('ink'), token('shade'));
     const collar = new THREE.RingGeometry(0.135, 0.19, 32);
     const blocks = Object.entries(geo.zips).map(([code, raw]) => {
       const rings = raw.map(flat);
@@ -175,13 +178,13 @@ export default function Relief(props: Props) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.userData.code = code;
-      const rim = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 40), new THREE.LineBasicMaterial({ color: '#ffffff' }));
+      const rim = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 40), new THREE.LineBasicMaterial({ color: token('card') }));
       mesh.add(rim);
       scene.add(mesh);
       const main = rings.reduce((a, b) => (area(b) > area(a) ? b : a));
       const at = middle(main);
       const pillar = new THREE.Mesh(amber, new THREE.MeshLambertMaterial({ vertexColors: true }));
-      const ring = new THREE.Mesh(collar, new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+      const ring = new THREE.Mesh(collar, new THREE.MeshBasicMaterial({ color: token('card') }));
       ring.position.z = 0.006;
       pillar.add(ring);
       pillar.position.set(at.x, at.y, SLAB);
@@ -350,11 +353,11 @@ export default function Relief(props: Props) {
         if (Math.abs(b.color.r - goal.r) + Math.abs(b.color.g - goal.g) + Math.abs(b.color.b - goal.b) > 0.01) moving = true;
         b.top.color.copy(b.color);
         b.side.color.copy(b.color).multiplyScalar(0.7);
-        (b.rim.material as THREE.LineBasicMaterial).color.set(b.code === picked ? '#17192a' : '#ffffff');
+        (b.rim.material as THREE.LineBasicMaterial).color.set(token(b.code === picked ? 'ink' : 'card'));
       });
       const chosen = picked === 'campus' ? 0.16 : over === 'campus' ? 0.08 : 0;
       campus.position.z = near(campus.position.z, Math.max(chosen, ...under.map((b) => b.mesh.position.z)));
-      (campus.material as THREE.MeshLambertMaterial).color.set(picked === 'campus' ? '#9d1620' : '#d9363e');
+      (campus.material as THREE.MeshLambertMaterial).color.set(token(picked === 'campus' ? 'ink' : 'shade-deep'));
       frameAll();
       renderer.render(scene, camera);
       placeTags();
